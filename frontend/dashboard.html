@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>AgriShield • Dashboard</title>
+  <link rel="stylesheet" href="/styles.css"/>
+</head>
+<body data-page="dashboard">
+  <div class="container">
+    <div class="nav card">
+      <div class="brand">
+        <span style="font-size:18px">🌿</span>
+        <span>AgriShield</span>
+        <span class="badge">Field Health</span>
+      </div>
+      <div class="navlinks">
+        <a href="/index.html" data-page="landing">Home</a>
+        <a href="/login.html" data-page="login">Login</a>
+        <a href="/dashboard.html" data-page="dashboard">Dashboard</a>
+        <a href="/entry.html" data-page="entry">Data Entry</a>
+        <a href="/history.html" data-page="history">History</a>
+        <button id="logoutBtn" class="btn" aria-label="Logout">Logout</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- LEFT: Sketch layout panel -->
+      <div class="panel card">
+        <div class="panel-inner">
+          <div class="topbar">
+             <div class="btnrow">
+                 <button id="newFieldBtn" class="btn" aria-label="Create new field">+ New field</button>
+                    </div>
+            <div class="select">
+              <span style="font-weight:800; color:var(--text)">Field:</span>
+              <select id="fieldSelect" aria-label="Select field"></select>
+            </div>
+            <div style="color:var(--muted); font-size:13px">
+              Live demo: refresh to compute latest result
+            </div>
+          </div>
+
+          <!-- Top centered health box (pill style) -->
+          <div id="healthPill" class="healthPill glow" aria-label="Health score box">
+            Health = <span id="healthNum">--</span>%
+          </div>
+
+          <div id="emptyState" class="reco" style="display:none">
+            <strong style="color:var(--text)">Empty state</strong>
+            <p style="margin-top:6px">Add your first reading in <a href="/entry.html">Data Entry</a>.</p>
+          </div>
+
+          <!-- Middle: three circular metrics horizontally -->
+          <div class="metricsRow" aria-label="Metrics row">
+            <div class="metric">
+              <div id="tempRing" class="ring" style="background: conic-gradient(var(--pink) 0%, rgba(255,255,255,.10) 0);" aria-label="Temperature ring">
+                <div class="ringContent">
+                  <div id="tempIcon" style="color:var(--pink)"></div>
+                  <div id="tempVal" class="metricVal">--</div>
+                </div>
+              </div>
+              <div class="metricLabel">Temperature</div>
+            </div>
+
+            <div class="metric">
+              <div id="lightRing" class="ring" style="background: conic-gradient(var(--orange) 0%, rgba(255,255,255,.10) 0);" aria-label="Lighting ring">
+                <div class="ringContent">
+                  <div id="lightIcon" style="color:var(--orange)"></div>
+                  <div id="lightVal" class="metricVal">--</div>
+                </div>
+              </div>
+              <div class="metricLabel">Lighting</div>
+            </div>
+
+            <div class="metric">
+              <div id="moistRing" class="ring" style="background: conic-gradient(var(--blue) 0%, rgba(255,255,255,.10) 0);" aria-label="Soil moisture ring">
+                <div class="ringContent">
+                  <div id="moistIcon" style="color:var(--blue)"></div>
+                  <div id="moistVal" class="metricVal">--</div>
+                </div>
+              </div>
+              <div class="metricLabel">Soil Moisture</div>
+            </div>
+          </div>
+
+          <!-- Recommendation -->
+          <div class="reco" aria-label="Recommendation panel">
+            <h3>Recommended action: <span id="recoTitle" style="color:var(--green)">—</span></h3>
+            <p id="recoText">—</p>
+            <ul id="reasonsList" class="reasons" aria-label="Top reasons"></ul>
+          </div>
+
+          <!-- Bottom buttons row (sketch) -->
+          <div class="bottomBtns" aria-label="Action buttons">
+            <button id="refreshBtn" class="btn primary" aria-label="Refresh metrics">Refresh</button>
+            <button id="waterBtn" class="btn blue" aria-label="Water now action">Water now</button>
+            <button id="changeBtn" class="btn orange" aria-label="Change info">Change info</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: plant illustration area -->
+      <div class="plantWrap card" aria-label="Plant illustration area">
+        <h2 class="plantTitle">Your Plant Buddy</h2>
+        <p class="plantSub">Expression updates based on health score.</p>
+        <div id="plantBox"></div>
+        <div id="plantMoodText" class="badge">Mood: neutral</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Change Info Modal -->
+  <div id="modalOverlay" class="modalOverlay" role="dialog" aria-modal="true" aria-label="Edit field profile">
+    <div class="modal card">
+      <div class="modalHeader">
+        <div>
+          <h3>Edit Field Profile</h3>
+          <div class="small">Crop/soil + thresholds used by the compute engine.</div>
+        </div>
+        <button id="modalClose" class="btn" aria-label="Close modal">Close</button>
+      </div>
+
+      <div class="formGrid">
+        <div>
+          <label for="mName">Field name</label>
+          <input id="mName" class="input" type="text"/>
+        </div>
+        <div>
+          <label for="mCrop">Crop type</label>
+          <input id="mCrop" class="input" type="text"/>
+        </div>
+        <div>
+          <label for="mSoil">Soil type</label>
+          <input id="mSoil" class="input" type="text"/>
+        </div>
+        <div>
+          <label for="mLMin">Target light min (%)</label>
+          <input id="mLMin" class="input" type="number" step="1"/>
+        </div>
+
+        <div>
+          <label for="mTMin">Target temp min (°C)</label>
+          <input id="mTMin" class="input" type="number" step="0.1"/>
+        </div>
+        <div>
+          <label for="mTMax">Target temp max (°C)</label>
+          <input id="mTMax" class="input" type="number" step="0.1"/>
+        </div>
+
+        <div>
+          <label for="mMMin">Target moisture min (%)</label>
+          <input id="mMMin" class="input" type="number" step="1"/>
+        </div>
+        <div>
+          <label for="mMMax">Target moisture max (%)</label>
+          <input id="mMMax" class="input" type="number" step="1"/>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+      <div class="btnrow">
+        <button id="modalSave" class="btn primary" aria-label="Save field changes">Save changes</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

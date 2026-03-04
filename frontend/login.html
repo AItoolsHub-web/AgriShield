@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>AgriShield • Login</title>
+  <link rel="stylesheet" href="/styles.css"/>
+</head>
+<body data-page="login">
+  <div class="container">
+    <div class="nav card">
+      <div class="brand">
+        <span style="font-size:18px">🌿</span>
+        <span>AgriShield</span>
+        <span class="badge">Environmental Protection</span>
+      </div>
+      <div class="navlinks">
+        <a href="/index.html" data-page="landing">Home</a>
+        <a href="/login.html" data-page="login">Login</a>
+        <a href="/dashboard.html" data-page="dashboard">Dashboard</a>
+        <a href="/entry.html" data-page="entry">Data Entry</a>
+        <a href="/history.html" data-page="history">History</a>
+      </div>
+    </div>
+
+    <div class="grid" style="grid-template-columns: 1fr 1fr; margin-top:22px">
+      <div class="panel card">
+        <div class="panel-inner">
+          <h2 style="margin:0 0 12px">Login</h2>
+          <form id="loginForm">
+            <div class="formGrid">
+              <div class="full">
+                <label for="loginEmail">Email</label>
+                <input id="loginEmail" class="input" type="email" required placeholder="you@example.com"/>
+              </div>
+              <div class="full">
+                <label for="loginPassword">Password</label>
+                <input id="loginPassword" class="input" type="password" required placeholder="••••••••"/>
+              </div>
+            </div>
+            <div style="height:12px"></div>
+            <button id="loginBtn" class="btn primary" type="submit" aria-label="Login">Login</button>
+            <p class="small" style="margin-top:10px">
+              Demo: <strong style="color:var(--text)">demo@agrishield.io</strong> / <strong style="color:var(--text)">demo1234</strong>
+            </p>
+          </form>
+        </div>
+      </div>
+
+      <div class="panel card">
+        <div class="panel-inner">
+          <h2 style="margin:0 0 12px">Register</h2>
+          <form id="registerForm">
+            <div class="formGrid">
+              <div class="full">
+                <label for="regName">Name</label>
+                <input id="regName" class="input" type="text" required placeholder="Your name"/>
+              </div>
+              <div class="full">
+                <label for="regEmail">Email</label>
+                <input id="regEmail" class="input" type="email" required placeholder="you@example.com"/>
+              </div>
+              <div class="full">
+                <label for="regPassword">Password</label>
+                <input id="regPassword" class="input" type="password" required placeholder="Create a password"/>
+              </div>
+            </div>
+            <div style="height:12px"></div>
+            <button id="registerBtn" class="btn" type="submit" aria-label="Create account">Create account</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

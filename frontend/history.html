@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>AgriShield • History</title>
+  <link rel="stylesheet" href="/styles.css"/>
+</head>
+<body data-page="history">
+  <div class="container">
+    <div class="nav card">
+      <div class="brand">
+        <span style="font-size:18px">🌿</span>
+        <span>AgriShield</span>
+        <span class="badge">History</span>
+      </div>
+      <div class="navlinks">
+        <a href="/index.html" data-page="landing">Home</a>
+        <a href="/login.html" data-page="login">Login</a>
+        <a href="/dashboard.html" data-page="dashboard">Dashboard</a>
+        <a href="/entry.html" data-page="entry">Data Entry</a>
+        <a href="/history.html" data-page="history">History</a>
+        <button id="logoutBtn" class="btn" aria-label="Logout">Logout</button>
+      </div>
+    </div>
+
+    <div class="panel card" style="margin-top:22px">
+      <div class="panel-inner">
+        <div class="topbar">
+          <div class="select">
+            <span style="font-weight:800; color:var(--text)">Field:</span>
+            <select id="histFieldSelect" aria-label="Select field"></select>
+          </div>
+          <div class="btnrow">
+            <button id="exportBtn" class="btn" aria-label="Export CSV">Export CSV</button>
+          </div>
+        </div>
+
+        <table class="table" aria-label="Results history table">
+          <thead>
+            <tr>
+              <th>Computed at</th>
+              <th>Health</th>
+              <th>Recommendation</th>
+              <th>Reasons</th>
+            </tr>
+          </thead>
+          <tbody id="histBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

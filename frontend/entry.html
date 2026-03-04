@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>AgriShield • Data Entry</title>
+  <link rel="stylesheet" href="/styles.css"/>
+</head>
+<body data-page="entry">
+  <div class="container">
+    <div class="nav card">
+      <div class="brand">
+        <span style="font-size:18px">🌿</span>
+        <span>AgriShield</span>
+        <span class="badge">Readings</span>
+      </div>
+      <div class="navlinks">
+        <a href="/index.html" data-page="landing">Home</a>
+        <a href="/login.html" data-page="login">Login</a>
+        <a href="/dashboard.html" data-page="dashboard">Dashboard</a>
+        <a href="/entry.html" data-page="entry">Data Entry</a>
+        <a href="/history.html" data-page="history">History</a>
+        <button id="logoutBtn" class="btn" aria-label="Logout">Logout</button>
+      </div>
+    </div>
+
+    <div class="panel card" style="margin-top:22px">
+      <div class="panel-inner">
+        <h2 style="margin:0 0 8px">Add Reading</h2>
+        <p style="margin:0 0 14px; color:var(--muted)">
+          Enter sensor values manually (hackathon-friendly). Then go to Dashboard and hit Refresh to compute.
+        </p>
+
+        <form id="entryForm">
+          <div class="formGrid">
+            <div class="full">
+              <label for="entryFieldSelect">Field</label>
+              <select id="entryFieldSelect" aria-label="Select field"></select>
+            </div>
+
+            <div>
+              <label for="inTemp">Temperature (°C)</label>
+              <input id="inTemp" class="input" type="number" step="0.1" required value="22"/>
+            </div>
+            <div>
+              <label for="inLight">Lighting (%)</label>
+              <input id="inLight" class="input" type="number" step="1" required value="80"/>
+            </div>
+            <div class="full">
+              <label for="inMoist">Soil Moisture (%)</label>
+              <input id="inMoist" class="input" type="number" step="1" required value="45"/>
+            </div>
+          </div>
+
+          <div style="height:12px"></div>
+          <button id="entryBtn" class="btn primary" type="submit" aria-label="Add reading">Add reading</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

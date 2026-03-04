@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>AgriShield • AgriTech & Environmental Protection</title>
+  <link rel="stylesheet" href="/styles.css"/>
+</head>
+<body data-page="landing">
+  <div class="container">
+    <div class="nav card">
+      <div class="brand">
+        <span style="font-size:18px">🌿</span>
+        <span>AgriShield</span>
+        <span class="badge">AgriTech</span>
+      </div>
+      <div class="navlinks">
+        <a href="/index.html" data-page="landing">Home</a>
+        <a href="/login.html" data-page="login">Login</a>
+        <a href="/dashboard.html" data-page="dashboard">Dashboard</a>
+        <a href="/entry.html" data-page="entry">Data Entry</a>
+        <a href="/history.html" data-page="history">History</a>
+      </div>
+    </div>
+
+    <div class="hero card">
+      <div>
+        <h1>Protect crops. Boost yield.</h1>
+        <p>
+          AgriShield is a simple full-stack plant/field health dashboard that turns sensor readings into an
+          explainable health score and recommended action.
+        </p>
+        <div class="kpis">
+          <div class="pill">Health % scoring</div>
+          <div class="pill">Temperature • Lighting • Soil Moisture</div>
+          <div class="pill">Rule-based recommendations</div>
+          <div class="pill">History + CSV export</div>
+        </div>
+        <div style="height:14px"></div>
+        <div class="btnrow">
+          <button id="openDashboard" class="btn primary" aria-label="Open Dashboard">Open Dashboard</button>
+          <a class="btn" href="/login.html" aria-label="Login or register">Login / Register</a>
+        </div>
+        <p style="margin-top:14px; color: var(--muted); font-size: 13px">
+          Demo account (auto-seeded): <strong style="color:var(--text)">demo@agrishield.io</strong> / <strong style="color:var(--text)">demo1234</strong>
+        </p>
+      </div>
+
+      <div class="card" style="padding:16px">
+        <div style="font-weight:900; margin-bottom:8px">Demo flow</div>
+        <ol style="margin:0; color:var(--muted); line-height:1.7">
+          <li>Login</li>
+          <li>Select field</li>
+          <li>Refresh</li>
+          <li>See health + rings + recommendation</li>
+          <li>Log “Water now” action</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
