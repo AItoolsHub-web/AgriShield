@@ -1,3 +1,10 @@
+# AgriShield 🌱
+
+Full-stack AgriTech platform for monitoring plant health.
+
+## Dashboard Preview
+
+![dashboard](screenshots/dashboard.png)
 # AgriShield (AgriTech & Environmental Protection)
 
 Full-stack hackathon-friendly platform:
