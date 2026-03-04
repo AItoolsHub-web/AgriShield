@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: agrishield-python
+    runtime: docker
+    plan: free
+    dockerContext: ./backend-py
+    dockerfilePath: ./backend-py/Dockerfile
+    healthCheckPath: /health
+
+  - type: web
+    name: agrishield-api
+    runtime: docker
+    plan: free
+    dockerContext: .
+    dockerfilePath: ./deploy/Dockerfile.api
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        value: ./data/agrishield.sqlite
+      - key: PYTHON_SERVICE_HOSTPORT
+        fromService:
+          type: web
+          name: agrishield-python
+          property: hostport

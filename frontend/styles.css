@@ -123,6 +123,15 @@ a:hover{text-decoration:underline}
 }
 .btn:hover{transform: translateY(-2px); background: rgba(255,255,255,.10)}
 .btn:active{transform: translateY(0)}
+.btn:disabled{
+  opacity:.58;
+  cursor:not-allowed;
+  transform:none;
+}
+.btn:disabled:hover{
+  transform:none;
+  background: rgba(255,255,255,.06);
+}
 .btn.primary{
   border-color: rgba(83,255,165,.35);
   background: linear-gradient(180deg, rgba(83,255,165,.22), rgba(83,255,165,.10));
@@ -175,6 +184,9 @@ select{
   border:1px solid var(--stroke);
   background: rgba(0,0,0,.25);
   color: var(--text);
+}
+select:disabled{
+  opacity:.58;
 }
 
 .healthPill{

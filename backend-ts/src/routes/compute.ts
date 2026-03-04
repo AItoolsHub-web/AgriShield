@@ -22,7 +22,16 @@ export function computeRoutes(db: BetterSqlite3.Database) {
       return res.status(200).json({ message: "No readings yet", result: null });
     }
 
-    const pythonUrl = (process.env.PYTHON_SERVICE_URL || "http://localhost:8001").replace(/\/$/, "");
+    const pythonServiceBase = (() => {
+      const directUrl = (process.env.PYTHON_SERVICE_URL || "").trim();
+      if (directUrl) return directUrl;
+
+      const hostPort = (process.env.PYTHON_SERVICE_HOSTPORT || "").trim();
+      if (hostPort) return `http://${hostPort}`;
+
+      return "http://localhost:8001";
+    })();
+    const pythonUrl = pythonServiceBase.replace(/\/$/, "");
     const payload = {
       field: {
         id: field.id,

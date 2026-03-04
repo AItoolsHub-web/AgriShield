@@ -5,6 +5,25 @@ const API_BASE = ""; // same origin (served by TS backend)
 function $(sel){ return document.querySelector(sel); }
 function $$ (sel){ return Array.from(document.querySelectorAll(sel)); }
 
+function getErrorMessage(err, fallback = "Unexpected error") {
+  if (err instanceof Error && err.message) return err.message;
+  if (typeof err === "string" && err.trim()) return err;
+  return fallback;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function isFiniteNumber(v) {
+  return typeof v === "number" && Number.isFinite(v);
+}
+
 function setActiveNav() {
   const page = document.body.getAttribute("data-page");
   $$(".navlinks a").forEach(a => {
@@ -30,21 +49,46 @@ function setToken(t) {
 }
 
 async function api(path, { method="GET", body=null, auth=true } = {}) {
-  const headers = { "Content-Type": "application/json" };
+  const headers = {};
+  if (body !== null) headers["Content-Type"] = "application/json";
   if (auth) {
     const t = getToken();
     if (t) headers["Authorization"] = "Bearer " + t;
   }
+
   const res = await fetch(API_BASE + path, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : null
+    body: body !== null ? JSON.stringify(body) : null
   });
-  const isJson = (res.headers.get("content-type") || "").includes("application/json");
-  const data = isJson ? await res.json() : await res.text();
+  const contentType = res.headers.get("content-type") || "";
+  const isJson = contentType.includes("application/json");
+  let data = null;
+  if (isJson) {
+    try {
+      data = await res.json();
+    } catch {
+      data = {};
+    }
+  } else {
+    data = await res.text();
+  }
 
   if (!res.ok) {
-    const msg = (data && data.message) ? data.message : ("Request failed: " + res.status);
+    const msg =
+      (data && typeof data === "object" && data.message)
+        ? String(data.message)
+        : (typeof data === "string" && data.trim())
+          ? data.trim()
+          : ("Request failed: " + res.status);
+
+    if (auth && res.status === 401) {
+      localStorage.removeItem("agrishield_token");
+      if (!window.location.pathname.endsWith("/login.html")) {
+        setTimeout(() => (window.location.href = "/login.html"), 300);
+      }
+    }
+
     throw new Error(msg);
   }
   return data;
@@ -67,7 +111,7 @@ function renderFieldOptions(selectEl, fields, emptyLabel = "No fields available"
   for (const field of fields) {
     const option = document.createElement("option");
     option.value = String(field.id);
-    option.textContent = field.name || `Field ${field.id}`;
+    option.textContent = String(field.name || `Field ${field.id}`);
     selectEl.appendChild(option);
   }
 
@@ -161,11 +205,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  if (page === "landing") initLanding();
-  if (page === "login") initLogin();
-  if (page === "dashboard") initDashboard();
-  if (page === "entry") initEntry();
-  if (page === "history") initHistory();
+  try {
+    if (page === "landing") initLanding();
+    if (page === "login") initLogin();
+    if (page === "dashboard") await initDashboard();
+    if (page === "entry") await initEntry();
+    if (page === "history") await initHistory();
+  } catch (err) {
+    console.error(err);
+    toast(getErrorMessage(err, "Page failed to initialize"), "error");
+  }
 });
 
 function initLanding() {
@@ -182,39 +231,52 @@ function initLogin() {
 
   loginForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const btn = $("#loginBtn");
+    if (!btn) return;
+
+    btn.disabled = true;
+    btn.dataset.loading = "1";
+    btn.innerHTML = `<span class="spinner" aria-hidden="true"></span> Logging in...`;
+
     try {
       const email = $("#loginEmail").value.trim();
       const password = $("#loginPassword").value;
-      const btn = $("#loginBtn");
-      btn.dataset.loading = "1";
-      btn.innerHTML = `<span class="spinner" aria-hidden="true"></span> Logging in...`;
 
       const data = await api("/api/auth/login", { method: "POST", body: { email, password }, auth: false });
       setToken(data.token);
       toast("Welcome back!");
       window.location.href = "/dashboard.html";
     } catch (err) {
-      toast(err.message || "Login failed", "error");
-      $("#loginBtn").textContent = "Login";
+      toast(getErrorMessage(err, "Login failed"), "error");
+    } finally {
+      btn.disabled = false;
+      delete btn.dataset.loading;
+      btn.textContent = "Login";
     }
   });
 
   regForm?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const btn = $("#registerBtn");
+    if (!btn) return;
+
+    btn.disabled = true;
+    btn.innerHTML = `<span class="spinner" aria-hidden="true"></span> Creating...`;
+
     try {
       const name = $("#regName").value.trim();
       const email = $("#regEmail").value.trim();
       const password = $("#regPassword").value;
-      const btn = $("#registerBtn");
-      btn.innerHTML = `<span class="spinner" aria-hidden="true"></span> Creating...`;
 
       const data = await api("/api/auth/register", { method: "POST", body: { name, email, password }, auth: false });
       setToken(data.token);
       toast("Account created!");
       window.location.href = "/dashboard.html";
     } catch (err) {
-      toast(err.message || "Register failed", "error");
-      $("#registerBtn").textContent = "Create account";
+      toast(getErrorMessage(err, "Register failed"), "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Create account";
     }
   });
 }
@@ -241,19 +303,6 @@ async function initDashboard() {
   const waterBtn = $("#waterBtn");
   const changeBtn = $("#changeBtn");
   const newFieldBtn = $("#newFieldBtn");
-  newFieldBtn?.addEventListener("click", async () => {
-  const name = prompt("Field name (e.g., Greenhouse 1):");
-  if (!name) return;
-  try {
-    await api("/api/fields", { method: "POST", body: { name } });
-    toast("Field created");
-    await loadFields();
-    currentFieldId = Number(fieldSelect.value);
-    await refreshAll();
-  } catch (err) {
-    toast(err.message || "Failed to create field", "error");
-  }
-});
 
   const healthPill = $("#healthPill");
   const healthNum = $("#healthNum");
@@ -277,19 +326,61 @@ async function initDashboard() {
   const modalOverlay = $("#modalOverlay");
   const modalClose = $("#modalClose");
   const modalSave = $("#modalSave");
+  const mName = $("#mName");
+  const mCrop = $("#mCrop");
+  const mSoil = $("#mSoil");
+  const mLMin = $("#mLMin");
+  const mTMin = $("#mTMin");
+  const mTMax = $("#mTMax");
+  const mMMin = $("#mMMin");
+  const mMMax = $("#mMMax");
+
+  if (
+    !fieldSelect || !refreshBtn || !waterBtn || !changeBtn ||
+    !healthPill || !healthNum || !recoTitle || !recoText || !reasonsList || !emptyState ||
+    !tempRing || !lightRing || !moistRing || !tempVal || !lightVal || !moistVal ||
+    !plantBox || !plantMoodText || !modalOverlay || !modalClose || !modalSave ||
+    !mName || !mCrop || !mSoil || !mLMin || !mTMin || !mTMax || !mMMin || !mMMax
+  ) {
+    console.error("Dashboard init failed: missing required DOM elements");
+    return;
+  }
 
   let fields = [];
   let currentFieldId = null;
 
-  async function loadFields() {
+  function setActionButtonsEnabled(enabled) {
+    refreshBtn.disabled = !enabled;
+    waterBtn.disabled = !enabled;
+    changeBtn.disabled = !enabled;
+    if (!enabled) {
+      refreshBtn.textContent = "Refresh";
+      waterBtn.textContent = "Water now";
+    }
+  }
+
+  function parseBoundedNumber(value, label, min, max) {
+    const n = Number(value);
+    if (!isFiniteNumber(n)) throw new Error(`${label} is invalid`);
+    if (n < min || n > max) throw new Error(`${label} must be between ${min} and ${max}`);
+    return n;
+  }
+
+  async function loadFields(preferredFieldId = null) {
     const data = await api("/api/fields");
-    fields = data.fields || [];
+    fields = Array.isArray(data.fields) ? data.fields : [];
     renderFieldOptions(fieldSelect, fields);
+
     if (fields.length) {
-      currentFieldId = fields[0].id;
+      const preferred = preferredFieldId
+        ? fields.find((f) => Number(f.id) === Number(preferredFieldId))
+        : null;
+      currentFieldId = Number(preferred ? preferred.id : fields[0].id);
       fieldSelect.value = String(currentFieldId);
+      setActionButtonsEnabled(true);
     } else {
       currentFieldId = null;
+      setActionButtonsEnabled(false);
     }
   }
 
@@ -299,7 +390,7 @@ async function initDashboard() {
       refreshBtn.innerHTML = `<span class="spinner" aria-hidden="true"></span> Refreshing...`;
       healthPill.classList.remove("glow");
     } else {
-      refreshBtn.disabled = false;
+      refreshBtn.disabled = !currentFieldId;
       refreshBtn.textContent = "Refresh";
       healthPill.classList.add("glow");
     }
@@ -349,7 +440,12 @@ async function initDashboard() {
         return Array.isArray(arr) ? arr : [];
       } catch { return []; }
     })();
-    reasonsList.innerHTML = reasons.slice(0,3).map(x => `<li>${x}</li>`).join("");
+    reasonsList.innerHTML = "";
+    for (const reason of reasons.slice(0, 3)) {
+      const li = document.createElement("li");
+      li.textContent = String(reason);
+      reasonsList.appendChild(li);
+    }
 
     // plant mood (from python meta)
     const mood = computed_meta?.plant_mood || (score >= 80 ? "happy" : score >= 50 ? "neutral" : "sad");
@@ -365,16 +461,24 @@ async function initDashboard() {
   }
 
   async function refreshAll() {
-    if (!currentFieldId) return;
+    if (!currentFieldId) {
+      renderEmpty();
+      return;
+    }
+
     setLoading(true);
     try {
       const latest = await api(`/api/readings/latest?field_id=${currentFieldId}`);
       if (!latest.reading) {
-        setLoading(false);
         renderEmpty();
         return;
       }
+
       const compute = await api(`/api/compute/${currentFieldId}`, { method: "POST" });
+      if (!compute.reading || !compute.result) {
+        renderEmpty();
+        return;
+      }
 
       // compute.result is DB row; compute.reading is latest reading
       renderDashboard({
@@ -382,32 +486,50 @@ async function initDashboard() {
         computed: compute.result,
         computed_meta: compute.computed_meta
       });
-
-      setLoading(false);
     } catch (err) {
+      toast(getErrorMessage(err, "Refresh failed"), "error");
+    } finally {
       setLoading(false);
-      toast(err.message || "Refresh failed", "error");
     }
   }
 
   function openModalForField(field) {
-    $("#mName").value = field.name || "";
-    $("#mCrop").value = field.crop_type || "";
-    $("#mSoil").value = field.soil_type || "";
-    $("#mTMin").value = field.target_temp_min ?? 18;
-    $("#mTMax").value = field.target_temp_max ?? 28;
-    $("#mLMin").value = field.target_light_min ?? 60;
-    $("#mMMin").value = field.target_moisture_min ?? 35;
-    $("#mMMax").value = field.target_moisture_max ?? 70;
+    mName.value = field.name || "";
+    mCrop.value = field.crop_type || "";
+    mSoil.value = field.soil_type || "";
+    mTMin.value = String(field.target_temp_min ?? 18);
+    mTMax.value = String(field.target_temp_max ?? 28);
+    mLMin.value = String(field.target_light_min ?? 60);
+    mMMin.value = String(field.target_moisture_min ?? 35);
+    mMMax.value = String(field.target_moisture_max ?? 70);
     modalOverlay.classList.add("show");
   }
 
   // init icons
-  $("#tempIcon").innerHTML = iconThermo();
-  $("#lightIcon").innerHTML = iconSun();
-  $("#moistIcon").innerHTML = iconDrop();
+  const tempIcon = $("#tempIcon");
+  const lightIcon = $("#lightIcon");
+  const moistIcon = $("#moistIcon");
+  if (tempIcon) tempIcon.innerHTML = iconThermo();
+  if (lightIcon) lightIcon.innerHTML = iconSun();
+  if (moistIcon) moistIcon.innerHTML = iconDrop();
 
   // events
+  newFieldBtn?.addEventListener("click", async () => {
+    const rawName = prompt("Field name (e.g., Greenhouse 1):");
+    const name = String(rawName || "").trim();
+    if (!name) return;
+
+    try {
+      const created = await api("/api/fields", { method: "POST", body: { name } });
+      const createdId = created?.field?.id ? Number(created.field.id) : null;
+      toast("Field created");
+      await loadFields(createdId);
+      await refreshAll();
+    } catch (err) {
+      toast(getErrorMessage(err, "Failed to create field"), "error");
+    }
+  });
+
   fieldSelect.addEventListener("change", async () => {
     currentFieldId = Number(fieldSelect.value);
     await refreshAll();
@@ -422,12 +544,11 @@ async function initDashboard() {
       waterBtn.innerHTML = `<span class="spinner" aria-hidden="true"></span> Logging...`;
       const data = await api("/api/actions/water", { method: "POST", body: { field_id: currentFieldId } });
       toast(data.message || "Water action logged");
-      waterBtn.textContent = "Water now";
-      waterBtn.disabled = false;
     } catch (err) {
+      toast(getErrorMessage(err, "Action failed"), "error");
+    } finally {
       waterBtn.textContent = "Water now";
       waterBtn.disabled = false;
-      toast(err.message || "Action failed", "error");
     }
   });
 
@@ -440,9 +561,13 @@ async function initDashboard() {
   modalClose.addEventListener("click", () => modalOverlay.classList.remove("show"));
   modalOverlay.addEventListener("click", (e) => { if (e.target === modalOverlay) modalOverlay.classList.remove("show"); });
 
-  modalSave.addEventListener("click", async () => { // log CHANGE_INFO action (optional but nice for audit trail)
+  modalSave.addEventListener("click", async () => {
     const id = currentFieldId;
     if (!id) return;
+
+    modalSave.disabled = true;
+    modalSave.innerHTML = `<span class="spinner"></span> Saving...`;
+
     try {
       try {
         await api("/api/actions/change-info", {
@@ -453,32 +578,33 @@ async function initDashboard() {
         // don't block UX if action logging fails
       }
 
-      modalSave.disabled = true;
-      modalSave.innerHTML = `<span class="spinner"></span> Saving...`;
       const body = {
-        name: $("#mName").value.trim(),
-        crop_type: $("#mCrop").value.trim(),
-        soil_type: $("#mSoil").value.trim(),
-        target_temp_min: Number($("#mTMin").value),
-        target_temp_max: Number($("#mTMax").value),
-        target_light_min: Number($("#mLMin").value),
-        target_moisture_min: Number($("#mMMin").value),
-        target_moisture_max: Number($("#mMMax").value)
+        name: mName.value.trim() || "Untitled Field",
+        crop_type: mCrop.value.trim() || "General",
+        soil_type: mSoil.value.trim() || "Loam",
+        target_temp_min: parseBoundedNumber(mTMin.value, "Target temp min", -40, 85),
+        target_temp_max: parseBoundedNumber(mTMax.value, "Target temp max", -40, 85),
+        target_light_min: parseBoundedNumber(mLMin.value, "Target light min", 0, 100),
+        target_moisture_min: parseBoundedNumber(mMMin.value, "Target moisture min", 0, 100),
+        target_moisture_max: parseBoundedNumber(mMMax.value, "Target moisture max", 0, 100)
       };
-      const data = await api(`/api/fields/${id}`, { method: "PUT", body });
+      if (body.target_temp_min > body.target_temp_max) {
+        throw new Error("Target temp min cannot be greater than target temp max");
+      }
+      if (body.target_moisture_min > body.target_moisture_max) {
+        throw new Error("Target moisture min cannot be greater than target moisture max");
+      }
+
+      await api(`/api/fields/${id}`, { method: "PUT", body });
       toast("Field info updated");
-      // refresh local fields
-      await loadFields();
-      fieldSelect.value = String(id);
-      currentFieldId = id;
+      await loadFields(id);
       modalOverlay.classList.remove("show");
-      modalSave.disabled = false;
-      modalSave.textContent = "Save changes";
       await refreshAll();
     } catch (err) {
+      toast(getErrorMessage(err, "Save failed"), "error");
+    } finally {
       modalSave.disabled = false;
       modalSave.textContent = "Save changes";
-      toast(err.message || "Save failed", "error");
     }
   });
 
@@ -492,7 +618,7 @@ async function initDashboard() {
     }
     await refreshAll();
   } catch (err) {
-    toast(err.message || "Failed to load fields", "error");
+    toast(getErrorMessage(err, "Failed to load dashboard"), "error");
   }
 }
 
@@ -501,18 +627,28 @@ async function initEntry() {
 
   const fieldSelect = $("#entryFieldSelect");
   const form = $("#entryForm");
+  const btn = $("#entryBtn");
+  const inTemp = $("#inTemp");
+  const inLight = $("#inLight");
+  const inMoist = $("#inMoist");
+
+  if (!fieldSelect || !form || !btn || !inTemp || !inLight || !inMoist) {
+    console.error("Entry init failed: missing required DOM elements");
+    return;
+  }
 
   async function loadFields() {
     const data = await api("/api/fields");
-    const fields = data.fields || [];
+    const fields = Array.isArray(data.fields) ? data.fields : [];
     renderFieldOptions(fieldSelect, fields);
-    $("#entryBtn").disabled = !fields.length;
+    btn.disabled = !fields.length;
+    if (!fields.length) {
+      toast("No fields available. Create a field from Dashboard first.", "error");
+    }
   }
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-
-    const btn = $("#entryBtn");
     const oldText = btn.textContent;
 
     try {
@@ -524,17 +660,29 @@ async function initEntry() {
 
       const body = {
         field_id: fieldId,
-        temperature_c: Number($("#inTemp").value),
-        light_pct: Number($("#inLight").value),
-        soil_moisture_pct: Number($("#inMoist").value)
+        temperature_c: Number(inTemp.value),
+        light_pct: Number(inLight.value),
+        soil_moisture_pct: Number(inMoist.value)
       };
 
       // basic validation to avoid NaN / empty values
       for (const [k, v] of Object.entries(body)) {
-        if (v === null || (typeof v === "number" && Number.isNaN(v))) {
+        if (v === null || !isFiniteNumber(v)) {
           toast(`Invalid value for ${k}`, "error");
           return;
         }
+      }
+      if (body.light_pct < 0 || body.light_pct > 100) {
+        toast("Lighting must be between 0 and 100", "error");
+        return;
+      }
+      if (body.soil_moisture_pct < 0 || body.soil_moisture_pct > 100) {
+        toast("Soil moisture must be between 0 and 100", "error");
+        return;
+      }
+      if (body.temperature_c < -40 || body.temperature_c > 85) {
+        toast("Temperature looks out of range (-40 to 85)", "error");
+        return;
       }
 
       btn.disabled = true;
@@ -550,13 +698,18 @@ async function initEntry() {
       // form.reset();
     } catch (err) {
       console.error(err);
+      toast(getErrorMessage(err, "Failed to add reading"), "error");
+    } finally {
       btn.disabled = false;
       btn.textContent = oldText;
-      toast(err.message || "Failed to add reading", "error");
     }
   });
 
-  await loadFields();
+  try {
+    await loadFields();
+  } catch (err) {
+    toast(getErrorMessage(err, "Failed to load fields"), "error");
+  }
 }
 
 async function initHistory() {
@@ -566,26 +719,42 @@ async function initHistory() {
   const tableBody = $("#histBody");
   const exportBtn = $("#exportBtn");
 
+  if (!fieldSelect || !tableBody || !exportBtn) {
+    console.error("History init failed: missing required DOM elements");
+    return;
+  }
+
   let currentFieldId = null;
+
+  function renderTableMessage(message) {
+    tableBody.innerHTML = `<tr><td colspan="4">${escapeHtml(message)}</td></tr>`;
+  }
 
   async function loadFields() {
     const data = await api("/api/fields");
-    const fields = data.fields || [];
+    const fields = Array.isArray(data.fields) ? data.fields : [];
     renderFieldOptions(fieldSelect, fields);
     if (fields.length) {
       currentFieldId = fields[0].id;
       fieldSelect.value = String(currentFieldId);
+      exportBtn.disabled = false;
     } else {
       currentFieldId = null;
+      exportBtn.disabled = true;
+      renderTableMessage("No fields available yet. Create one from Dashboard.");
     }
   }
 
   async function loadResults() {
-    if (!currentFieldId) return;
+    if (!currentFieldId) {
+      renderTableMessage("No field selected.");
+      return;
+    }
+
     const data = await api(`/api/results?field_id=${currentFieldId}&limit=50`);
-    const results = data.results || [];
+    const results = Array.isArray(data.results) ? data.results : [];
     if (!results.length) {
-      tableBody.innerHTML = `<tr><td colspan="4">No computed results yet. Go to Dashboard and hit Refresh.</td></tr>`;
+      renderTableMessage("No computed results yet. Go to Dashboard and hit Refresh.");
       return;
     }
 
@@ -597,27 +766,41 @@ async function initHistory() {
       } catch { reasons = String(r.reasons_json || ""); }
 
       return `<tr>
-        <td>${new Date(r.created_at).toLocaleString()}</td>
-        <td><strong style="color: var(--text)">${r.health_score}%</strong></td>
-        <td style="color: var(--text)">${r.recommendation}</td>
-        <td>${reasons}</td>
+        <td>${escapeHtml(new Date(r.created_at).toLocaleString())}</td>
+        <td><strong style="color: var(--text)">${escapeHtml(r.health_score)}%</strong></td>
+        <td style="color: var(--text)">${escapeHtml(r.recommendation)}</td>
+        <td>${escapeHtml(reasons)}</td>
       </tr>`;
     }).join("");
   }
 
   fieldSelect.addEventListener("change", async () => {
     currentFieldId = Number(fieldSelect.value);
-    await loadResults();
+    try {
+      await loadResults();
+    } catch (err) {
+      toast(getErrorMessage(err, "Failed to load results"), "error");
+    }
   });
 
-  exportBtn.addEventListener("click", () => {
+  exportBtn.addEventListener("click", async () => {
     if (!currentFieldId) return;
-    // download with token
+
     const token = getToken();
-    fetch(`/api/export/csv?field_id=${currentFieldId}`, {
-      headers: { "Authorization": "Bearer " + token }
-    }).then(async (res) => {
-      if (!res.ok) throw new Error("Export failed");
+    if (!token) {
+      toast("You are not logged in", "error");
+      window.location.href = "/login.html";
+      return;
+    }
+
+    try {
+      exportBtn.disabled = true;
+      exportBtn.innerHTML = `<span class="spinner"></span> Exporting...`;
+      const res = await fetch(`/api/export/csv?field_id=${currentFieldId}`, {
+        headers: { "Authorization": "Bearer " + token }
+      });
+      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -628,9 +811,18 @@ async function initHistory() {
       a.remove();
       URL.revokeObjectURL(url);
       toast("CSV downloaded");
-    }).catch(err => toast(err.message || "Export failed", "error"));
+    } catch (err) {
+      toast(getErrorMessage(err, "Export failed"), "error");
+    } finally {
+      exportBtn.disabled = !currentFieldId;
+      exportBtn.textContent = "Export CSV";
+    }
   });
 
-  await loadFields();
-  await loadResults();
+  try {
+    await loadFields();
+    await loadResults();
+  } catch (err) {
+    toast(getErrorMessage(err, "Failed to load history"), "error");
+  }
 }

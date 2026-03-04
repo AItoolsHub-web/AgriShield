@@ -1,0 +1,25 @@
+# syntax=docker/dockerfile:1
+
+FROM node:20-alpine AS build
+WORKDIR /build/backend-ts
+
+COPY backend-ts/package*.json ./
+RUN npm ci
+
+COPY backend-ts/ ./
+RUN npm run build && npm prune --omit=dev
+
+FROM node:20-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY --from=build /build/backend-ts/package*.json ./backend-ts/
+COPY --from=build /build/backend-ts/node_modules ./backend-ts/node_modules
+COPY --from=build /build/backend-ts/dist ./backend-ts/dist
+COPY frontend ./frontend
+
+RUN mkdir -p /app/backend-ts/data
+
+WORKDIR /app/backend-ts
+EXPOSE 8000
+CMD ["node", "dist/server.js"]

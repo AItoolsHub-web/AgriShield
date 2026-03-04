@@ -1,0 +1,13 @@
+.git
+.gitignore
+.vscode
+.venv
+
+**/node_modules
+**/dist
+**/__pycache__
+**/*.pyc
+
+backend-ts/data/*.sqlite
+backend-ts/data/*.sqlite-*
+backend-ts/data/*.db
